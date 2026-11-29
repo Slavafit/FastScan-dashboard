@@ -44,14 +44,13 @@
             <button data-period="31">Месяц</button>
             <button data-period="year">Год</button>
           </div>
-          <select id="metric-select" aria-label="Показатель графика">
-            <option value="orders">Заказы</option>
-            <option value="weight">Вес</option>
-            <option value="boxes">Коробки</option>
-          </select>
         </div>
       </div>
-      <div class="chart-wrap"><svg id="chart" role="img" aria-label="График работы склада"></svg></div>
+      <div class="charts-grid">
+        <article class="chart-card"><h3>Заказы</h3><div class="chart-wrap"><svg id="chart-orders" role="img" aria-label="График заказов"></svg></div></article>
+        <article class="chart-card"><h3>Вес, кг</h3><div class="chart-wrap"><svg id="chart-weight" role="img" aria-label="График веса"></svg></div></article>
+        <article class="chart-card"><h3>Коробки</h3><div class="chart-wrap"><svg id="chart-boxes" role="img" aria-label="График коробок"></svg></div></article>
+      </div>
     </section>
 
     <section class="panel">

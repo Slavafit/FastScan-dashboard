@@ -2,7 +2,6 @@ const formatNumber = new Intl.NumberFormat('ru-RU');
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let dashboard = { summary: {}, history: [], parties: [], health: {} };
 let selectedPeriod = '7';
-let selectedMetric = 'orders';
 
 const $ = (id) => document.getElementById(id);
 const safe = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
@@ -63,40 +62,63 @@ function renderChart() {
   const history = dashboard.history || [];
   const year = String(dashboard.summary?.day || '').slice(0, 4);
   const rows = selectedPeriod === 'year'
-    ? history.filter((row) => row.day.startsWith(`${year}-`))
+    ? history.filter((row) => row.day.startsWith(year + '-'))
     : history.slice(-Number(selectedPeriod));
-  const svg = $('chart');
+
+  renderSeries($('chart-orders'), rows, 'orders', 'orders');
+  renderSeries($('chart-weight'), rows, 'weight', 'weight');
+  renderSeries($('chart-boxes'), rows, 'boxes', 'boxes');
+}
+
+function renderSeries(svg, rows, metric, color) {
   if (!rows.length) { svg.innerHTML = ''; return; }
-  const width = Math.max(700, svg.clientWidth || 700);
-  const height = Math.max(250, svg.clientHeight || 250);
-  const pad = { left: 50, right: 18, top: 18, bottom: 42 };
-  const values = rows.map((row) => Number(row[selectedMetric] || 0));
+  const width = Math.max(320, svg.clientWidth || 320);
+  const height = Math.max(220, svg.clientHeight || 220);
+  const pad = { left: 44, right: 12, top: 14, bottom: 38 };
+  const values = rows.map((row) => Number(row[metric] || 0));
   const max = Math.max(...values, 1);
   const x = (index) => pad.left + (index / Math.max(1, rows.length - 1)) * (width - pad.left - pad.right);
   const y = (value) => pad.top + (1 - value / max) * (height - pad.top - pad.bottom);
-  const line = values.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(rows.length - 1)},${height - pad.bottom} L${x(0)},${height - pad.bottom} Z`;
+  const line = values.map((value, index) =>
+    (index ? 'L' : 'M') + x(index).toFixed(1) + ',' + y(value).toFixed(1)
+  ).join(' ');
+  const area = line + ' L' + x(rows.length - 1) + ',' + (height - pad.bottom)
+    + ' L' + x(0) + ',' + (height - pad.bottom) + ' Z';
   const grid = [0, .25, .5, .75, 1].map((ratio) => {
-    const gy = y(max * ratio);
-    return `<line class="chart-grid" x1="${pad.left}" y1="${gy}" x2="${width - pad.right}" y2="${gy}"/><text class="chart-label" x="4" y="${gy + 4}">${Math.round(max * ratio)}</text>`;
+    const value = max * ratio;
+    const gy = y(value);
+    const label = metric === 'weight'
+      ? formatWeight.format(value)
+      : formatNumber.format(Math.round(value));
+    return '<line class="chart-grid" x1="' + pad.left + '" y1="' + gy
+      + '" x2="' + (width - pad.right) + '" y2="' + gy + '"/>'
+      + '<text class="chart-label" x="2" y="' + (gy + 4) + '">' + label + '</text>';
   }).join('');
-  const step = Math.max(1, Math.ceil(rows.length / 7));
-  const labels = rows.map((row, index) => index % step === 0 || index === rows.length - 1
-    ? `<text class="chart-label" text-anchor="middle" x="${x(index)}" y="${height - 12}">${new Date(`${row.day}T12:00:00`).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })}</text>` : '').join('');
-  const points = rows.length > 62
-    ? ''
-    : values.map((value, index) => `<circle class="chart-point" cx="${x(index)}" cy="${y(value)}" r="3.5"><title>${rows[index].day}: ${value.toFixed(selectedMetric === 'weight' ? 1 : 0)}</title></circle>`).join('');
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.innerHTML = `<defs><linearGradient id="areaGradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2e8a55" stop-opacity=".28"/><stop offset="1" stop-color="#2e8a55" stop-opacity="0"/></linearGradient></defs>${grid}<path class="chart-area" d="${area}"/><path class="chart-line" d="${line}"/>${points}${labels}`;
+  const step = Math.max(1, Math.ceil(rows.length / 6));
+  const labels = rows.map((row, index) => {
+    if (index % step !== 0 && index !== rows.length - 1) return '';
+    const date = new Date(row.day + 'T12:00:00').toLocaleDateString('ru-RU', {
+      day: '2-digit', month: '2-digit'
+    });
+    return '<text class="chart-label" text-anchor="middle" x="' + x(index)
+      + '" y="' + (height - 10) + '">' + date + '</text>';
+  }).join('');
+  const points = rows.length > 62 ? '' : values.map((value, index) =>
+    '<circle class="chart-point ' + color + '" cx="' + x(index) + '" cy="' + y(value)
+      + '" r="3.5"><title>' + rows[index].day + ': '
+      + value.toFixed(metric === 'weight' ? 1 : 0) + '</title></circle>'
+  ).join('');
+  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  svg.innerHTML = '<path class="chart-area ' + color + '" d="' + area + '"/>'
+    + '<path class="chart-line ' + color + '" d="' + line + '"/>'
+    + points + labels;
 }
-
 document.querySelectorAll('[data-period]').forEach((button) => button.addEventListener('click', () => {
   document.querySelectorAll('[data-period]').forEach((item) => item.classList.remove('active'));
   button.classList.add('active');
   selectedPeriod = button.dataset.period;
   renderChart();
 }));
-$('metric-select').addEventListener('change', (event) => { selectedMetric = event.target.value; renderChart(); });
 $('refresh').addEventListener('click', async () => {
   $('refresh').disabled = true;
   try { await fetch('/api/refresh', { method: 'POST' }); } finally { $('refresh').disabled = false; }
