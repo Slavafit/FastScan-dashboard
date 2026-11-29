@@ -64,53 +64,60 @@ function renderChart() {
   const rows = selectedPeriod === 'year'
     ? history.filter((row) => row.day.startsWith(year + '-'))
     : history.slice(-Number(selectedPeriod));
-
-  renderSeries($('chart-orders'), rows, 'orders', 'orders');
-  renderSeries($('chart-weight'), rows, 'weight', 'weight');
-  renderSeries($('chart-boxes'), rows, 'boxes', 'boxes');
-}
-
-function renderSeries(svg, rows, metric, color) {
+  const svg = $('chart');
   if (!rows.length) { svg.innerHTML = ''; return; }
-  const width = Math.max(320, svg.clientWidth || 320);
-  const height = Math.max(220, svg.clientHeight || 220);
-  const pad = { left: 44, right: 12, top: 14, bottom: 38 };
-  const values = rows.map((row) => Number(row[metric] || 0));
-  const max = Math.max(...values, 1);
+
+  const width = Math.max(360, svg.clientWidth || 360);
+  const height = Math.max(270, svg.clientHeight || 270);
+  const pad = { left: 58, right: 62, top: 30, bottom: 42 };
+  const countMax = Math.max(1, ...rows.map((row) => Number(row.orders || 0)), ...rows.map((row) => Number(row.boxes || 0)));
+  const weightMax = Math.max(1, ...rows.map((row) => Number(row.weight || 0)));
+  const plotHeight = height - pad.top - pad.bottom;
   const x = (index) => pad.left + (index / Math.max(1, rows.length - 1)) * (width - pad.left - pad.right);
-  const y = (value) => pad.top + (1 - value / max) * (height - pad.top - pad.bottom);
-  const line = values.map((value, index) =>
-    (index ? 'L' : 'M') + x(index).toFixed(1) + ',' + y(value).toFixed(1)
+  const yCount = (value) => pad.top + (1 - value / countMax) * plotHeight;
+  const yWeight = (value) => pad.top + (1 - value / weightMax) * plotHeight;
+  const makeLine = (values, scale) => values.map((value, index) =>
+    (index ? 'L' : 'M') + x(index).toFixed(1) + ',' + scale(value).toFixed(1)
   ).join(' ');
-  const area = line + ' L' + x(rows.length - 1) + ',' + (height - pad.bottom)
-    + ' L' + x(0) + ',' + (height - pad.bottom) + ' Z';
+  const orderValues = rows.map((row) => Number(row.orders || 0));
+  const boxValues = rows.map((row) => Number(row.boxes || 0));
+  const weightValues = rows.map((row) => Number(row.weight || 0));
+  const ordersLine = makeLine(orderValues, yCount);
+  const boxesLine = makeLine(boxValues, yCount);
+  const weightLine = makeLine(weightValues, yWeight);
+
   const grid = [0, .25, .5, .75, 1].map((ratio) => {
-    const value = max * ratio;
-    const gy = y(value);
-    const label = metric === 'weight'
-      ? formatWeight.format(value)
-      : formatNumber.format(Math.round(value));
-    return '<line class="chart-grid" x1="' + pad.left + '" y1="' + gy
-      + '" x2="' + (width - pad.right) + '" y2="' + gy + '"/>'
-      + '<text class="chart-label" x="2" y="' + (gy + 4) + '">' + label + '</text>';
+    const y = pad.top + ratio * plotHeight;
+    const countLabel = formatNumber.format(Math.round(countMax * (1 - ratio)));
+    const weightLabel = formatWeight.format(weightMax * (1 - ratio));
+    return '<line class="chart-grid" x1="' + pad.left + '" y1="' + y + '" x2="' + (width - pad.right) + '" y2="' + y + '"/>'
+      + '<text class="chart-label" text-anchor="end" x="' + (pad.left - 8) + '" y="' + (y + 4) + '">' + countLabel + '</text>'
+      + '<text class="chart-label" x="' + (width - pad.right + 8) + '" y="' + (y + 4) + '">' + weightLabel + '</text>';
   }).join('');
-  const step = Math.max(1, Math.ceil(rows.length / 6));
+
+  const step = Math.max(1, Math.ceil(rows.length / 7));
   const labels = rows.map((row, index) => {
     if (index % step !== 0 && index !== rows.length - 1) return '';
-    const date = new Date(row.day + 'T12:00:00').toLocaleDateString('ru-RU', {
-      day: '2-digit', month: '2-digit'
-    });
-    return '<text class="chart-label" text-anchor="middle" x="' + x(index)
-      + '" y="' + (height - 10) + '">' + date + '</text>';
+    const date = new Date(row.day + 'T12:00:00').toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    return '<text class="chart-label" text-anchor="middle" x="' + x(index) + '" y="' + (height - 10) + '">' + date + '</text>';
   }).join('');
-  const points = rows.length > 62 ? '' : values.map((value, index) =>
-    '<circle class="chart-point ' + color + '" cx="' + x(index) + '" cy="' + y(value)
-      + '" r="3.5"><title>' + rows[index].day + ': '
-      + value.toFixed(metric === 'weight' ? 1 : 0) + '</title></circle>'
-  ).join('');
+
+  const points = rows.length > 62 ? '' : rows.map((row, index) => {
+    const title = row.day + ' · Заказы: ' + orderValues[index]
+      + ' · Вес: ' + formatWeight.format(weightValues[index]) + ' кг'
+      + ' · Коробки: ' + boxValues[index];
+    return '<circle class="chart-point orders" cx="' + x(index) + '" cy="' + yCount(orderValues[index]) + '" r="3.5"><title>' + title + '</title></circle>'
+      + '<circle class="chart-point weight" cx="' + x(index) + '" cy="' + yWeight(weightValues[index]) + '" r="3.5"><title>' + title + '</title></circle>'
+      + '<circle class="chart-point boxes" cx="' + x(index) + '" cy="' + yCount(boxValues[index]) + '" r="3.5"><title>' + title + '</title></circle>';
+  }).join('');
+
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-  svg.innerHTML = '<path class="chart-area ' + color + '" d="' + area + '"/>'
-    + '<path class="chart-line ' + color + '" d="' + line + '"/>'
+  svg.innerHTML = grid
+    + '<text class="chart-axis-title" text-anchor="middle" x="' + (pad.left + 68) + '" y="16">Штук</text>'
+    + '<text class="chart-axis-title" text-anchor="middle" x="' + (width - pad.right - 26) + '" y="16">Кг</text>'
+    + '<path class="chart-line orders" d="' + ordersLine + '"/>'
+    + '<path class="chart-line weight" d="' + weightLine + '"/>'
+    + '<path class="chart-line boxes" d="' + boxesLine + '"/>'
     + points + labels;
 }
 document.querySelectorAll('[data-period]').forEach((button) => button.addEventListener('click', () => {
