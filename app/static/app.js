@@ -14,6 +14,7 @@ function render(data) {
   $('weight').textContent = formatWeight.format(summary.weight || 0);
   $('boxes').textContent = formatNumber.format(summary.boxes || 0);
   $('searches').textContent = formatNumber.format(summary.searches || 0);
+  $('dimensions-filled').textContent = formatNumber.format(summary.dimensions_filled || 0);
   $('search-detail').textContent = `найдено ${summary.searches_found || 0} · не найдено ${summary.searches_not_found || 0}`;
   $('open-parties').textContent = formatNumber.format(summary.open_parties || 0);
   renderHealth(data.health || {});

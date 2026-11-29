@@ -31,7 +31,7 @@ h2 { font-size: 24px; }
 .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 5px #f6e8d4; }
 .connection.online .status-dot { background: var(--green); box-shadow: 0 0 0 5px var(--green-soft); }
 .connection.error .status-dot { background: var(--error); box-shadow: 0 0 0 5px #fbe4e1; }
-.metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .metric, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(25, 62, 39, .04); }
 .metric { min-height: 142px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; }
 .metric span { color: var(--muted); font-weight: 650; }

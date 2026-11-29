@@ -29,6 +29,7 @@ class DashboardDatabase:
                     searches_found INTEGER NOT NULL DEFAULT 0,
                     searches_not_found INTEGER NOT NULL DEFAULT 0,
                     search_errors INTEGER NOT NULL DEFAULT 0,
+                    dimensions_filled INTEGER NOT NULL DEFAULT 0,
                     history_source TEXT NOT NULL DEFAULT 'live',
                     updated_at TEXT NOT NULL
                 );
@@ -65,6 +66,10 @@ class DashboardDatabase:
                 self._connection.execute(
                     "ALTER TABLE daily_metrics ADD COLUMN history_source TEXT NOT NULL DEFAULT 'live'"
                 )
+            if "dimensions_filled" not in columns:
+                self._connection.execute(
+                    "ALTER TABLE daily_metrics ADD COLUMN dimensions_filled INTEGER NOT NULL DEFAULT 0"
+                )
 
     def replace_daily(self, rows: list[dict[str, Any]], updated_at: str) -> None:
         with self._lock, self._connection:
@@ -72,13 +77,14 @@ class DashboardDatabase:
                 """
                 INSERT INTO daily_metrics (
                     day, orders_count, total_weight, boxes_count, client_searches,
-                    searches_found, searches_not_found, search_errors, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    dimensions_filled, searches_found, searches_not_found, search_errors, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(day) DO UPDATE SET
                     orders_count=excluded.orders_count,
                     total_weight=excluded.total_weight,
                     boxes_count=excluded.boxes_count,
                     client_searches=excluded.client_searches,
+                    dimensions_filled=excluded.dimensions_filled,
                     searches_found=excluded.searches_found,
                     searches_not_found=excluded.searches_not_found,
                     search_errors=excluded.search_errors,
@@ -87,8 +93,8 @@ class DashboardDatabase:
                 [
                     (
                         row["day"], row["orders"], row["weight"], row["boxes"],
-                        row["searches"], row["found"], row["not_found"],
-                        row["errors"], updated_at,
+                        row["searches"], row.get("dimensions_filled", 0), row["found"],
+                        row["not_found"], row["errors"], updated_at,
                     )
                     for row in rows
                 ],
