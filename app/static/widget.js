@@ -6,6 +6,7 @@ function render(data) {
   document.getElementById('weight').textContent = weight.format(summary.weight || 0);
   document.getElementById('boxes').textContent = number.format(summary.boxes || 0);
   document.getElementById('searches').textContent = number.format(summary.searches || 0);
+  document.getElementById('dimensions-filled').textContent = number.format(summary.dimensions_filled || 0);
   const health = data.health || {};
   document.getElementById('dot').className = `dot ${health.onza === 'online' && health.firebase === 'online' ? 'online' : ''}`;
   document.getElementById('updated').textContent = health.last_success ? new Date(health.last_success).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—';

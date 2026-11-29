@@ -70,6 +70,7 @@ def merge_daily_history(
             "weight": row["total_weight"],
             "boxes": row["boxes_count"],
             "searches": row["client_searches"],
+            "dimensions_filled": row.get("dimensions_filled", 0),
             "found": row["searches_found"],
             "not_found": row["searches_not_found"],
             "errors": row["search_errors"],
@@ -92,7 +93,7 @@ def merge_daily_history(
             elif current["orders"] == 0 and current["weight"] == 0:
                 current["orders"] = previous["orders"]
                 current["weight"] = previous["weight"]
-            for key in ("searches", "found", "not_found", "errors"):
+            for key in ("searches", "dimensions_filled", "found", "not_found", "errors"):
                 current[key] = previous[key]
         merged.append(current)
     return merged
@@ -116,6 +117,7 @@ def build_dashboard_data(
             "weight": 0.0,
             "boxes": 0,
             "searches": 0,
+            "dimensions_filled": 0,
             "found": 0,
             "not_found": 0,
             "errors": 0,
@@ -166,6 +168,7 @@ def build_dashboard_data(
         day = _text(search.get("date") or search.get("_id"))
         if day in daily:
             daily[day]["searches"] = _integer(search.get("total"))
+            daily[day]["dimensions_filled"] = max(0, _integer(search.get("dimensions_filled")))
             daily[day]["found"] = _integer(search.get("found"))
             daily[day]["not_found"] = _integer(search.get("not_found"))
             daily[day]["errors"] = _integer(search.get("error"))
@@ -214,6 +217,7 @@ def build_dashboard_data(
         "weight": round(today_row["weight"], 2),
         "boxes": today_row["boxes"],
         "searches": today_row["searches"],
+        "dimensions_filled": today_row["dimensions_filled"],
         "searches_found": today_row["found"],
         "searches_not_found": today_row["not_found"],
         "search_errors": today_row["errors"],
