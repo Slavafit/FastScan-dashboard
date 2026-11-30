@@ -86,3 +86,7 @@ td { font-weight: 550; }
   .chart-wrap { height: 250px; }
 }
 @media (max-width: 430px) { .metrics { grid-template-columns: 1fr; } }
+
+.heavy-boxes-table { min-width: 560px; }
+.heavy-boxes-table th:first-child, .heavy-boxes-table td:first-child { width: 90px; }
+.heavy-boxes-table td strong { color: var(--green-dark); }

@@ -16,9 +16,31 @@ function render(data) {
   $('dimensions-filled').textContent = formatNumber.format(summary.dimensions_filled || 0);
   $('search-detail').textContent = `найдено ${summary.searches_found || 0} · не найдено ${summary.searches_not_found || 0}`;
   $('open-parties').textContent = formatNumber.format(summary.open_parties || 0);
+  renderHeavyBoxes(data.boxes || []);
   renderHealth(data.health || {});
   renderParties(data.parties || []);
   renderChart();
+}
+
+function renderHeavyBoxes(boxes) {
+  const heaviest = (boxes || [])
+    .map((box) => ({ ...box, weight: Number(box.gross_weight) }))
+    .filter((box) => Number.isFinite(box.weight) && box.weight > 0)
+    .sort((left, right) => right.weight - left.weight)
+    .slice(0, 10);
+  const rows = heaviest.map((box, index) => {
+    const timestamp = Date.parse(box.created_at || '');
+    const created = Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString('ru-RU') : '—';
+    return `<tr>
+      <td>${index + 1}</td>
+      <td><strong>${formatWeight.format(box.weight)} кг</strong></td>
+      <td>${created}</td>
+      <td>${safe(box.partial_name || '—')}</td>
+    </tr>`;
+  });
+  $('heavy-boxes').innerHTML = rows.length
+    ? rows.join('')
+    : '<tr><td colspan="4" class="empty">Нет коробок с указанным весом</td></tr>';
 }
 
 function renderHealth(health) {
