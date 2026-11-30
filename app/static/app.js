@@ -23,14 +23,31 @@ function render(data) {
 }
 
 function renderHeavyBoxes(boxes) {
-  const heaviest = (boxes || [])
-    .map((box) => ({ ...box, weight: Number(box.gross_weight) }))
-    .filter((box) => Number.isFinite(box.weight) && box.weight > 0)
-    .sort((left, right) => right.weight - left.weight)
-    .slice(0, 10);
-  const rows = heaviest.map((box, index) => {
-    const timestamp = Date.parse(box.created_at || '');
-    const created = Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString('ru-RU') : '—';
+  const weightedBoxes = (boxes || [])
+    .map((box) => ({ ...box, weight: Number(box.gross_weight), timestamp: Date.parse(box.created_at || '') }))
+    .filter((box) => Number.isFinite(box.weight) && box.weight > 0);
+  const byWeight = (left, right) => right.weight - left.weight;
+  const allTime = [...weightedBoxes].sort(byWeight).slice(0, 3);
+  const currentDay = String(dashboard.summary?.day || '');
+  const currentMonth = currentDay.slice(0, 7);
+  const monthFormatter = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit',
+  });
+  const thisMonth = weightedBoxes
+    .filter((box) => {
+      if (!Number.isFinite(box.timestamp)) return false;
+      const parts = Object.fromEntries(monthFormatter.formatToParts(new Date(box.timestamp)).map((part) => [part.type, part.value]));
+      return `${parts.year}-${parts.month}` === currentMonth;
+    })
+    .sort(byWeight)
+    .slice(0, 5);
+  const monthLabel = currentMonth
+    ? new Date(`${currentMonth}-01T12:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' })
+    : 'этот месяц';
+  const rowsFor = (items) => items.map((box, index) => {
+    const created = Number.isFinite(box.timestamp)
+      ? new Date(box.timestamp).toLocaleDateString('ru-RU', { timeZone: 'Europe/Madrid' })
+      : '—';
     return `<tr>
       <td>${index + 1}</td>
       <td><strong>${formatWeight.format(box.weight)} кг</strong></td>
@@ -38,9 +55,17 @@ function renderHeavyBoxes(boxes) {
       <td>${safe(box.partial_name || '—')}</td>
     </tr>`;
   });
-  $('heavy-boxes').innerHTML = rows.length
-    ? rows.join('')
-    : '<tr><td colspan="4" class="empty">Нет коробок с указанным весом</td></tr>';
+  const rows = [
+    '<tr class="heavy-boxes-group"><td colspan="4">Топ 3 · за всё время</td></tr>',
+    ...(rowsFor(allTime).length
+      ? rowsFor(allTime)
+      : ['<tr><td colspan="4" class="heavy-boxes-empty">Нет коробок с указанным весом</td></tr>']),
+    `<tr class="heavy-boxes-group"><td colspan="4">Топ 5 · ${safe(monthLabel)}</td></tr>`,
+    ...(rowsFor(thisMonth).length
+      ? rowsFor(thisMonth)
+      : ['<tr><td colspan="4" class="heavy-boxes-empty">В этом месяце коробок с указанным весом нет</td></tr>']),
+  ];
+  $('heavy-boxes').innerHTML = rows.join('');
 }
 
 function renderHealth(health) {
