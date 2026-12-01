@@ -2,11 +2,18 @@ const formatNumber = new Intl.NumberFormat('ru-RU');
 const formatWeight = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let dashboard = { summary: {}, history: [], parties: [], health: {} };
 let selectedPeriod = '7';
+let lastDashboardAttempt = null;
+let hasRenderedDashboard = false;
 
 const $ = (id) => document.getElementById(id);
 const safe = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 
 function render(data) {
+  const updateAttempt = data.health?.last_attempt || null;
+  const shouldAnimateChart = hasRenderedDashboard
+    && updateAttempt
+    && lastDashboardAttempt
+    && updateAttempt !== lastDashboardAttempt;
   dashboard = data;
   const summary = data.summary || {};
   $('orders').textContent = formatNumber.format(summary.orders || 0);
@@ -20,6 +27,18 @@ function render(data) {
   renderHealth(data.health || {});
   renderParties(data.parties || []);
   renderChart();
+  if (shouldAnimateChart) animateChartRefresh();
+  if (updateAttempt) lastDashboardAttempt = updateAttempt;
+  hasRenderedDashboard = true;
+}
+
+function animateChartRefresh() {
+  const panel = document.querySelector('.chart-panel');
+  if (!panel) return;
+  panel.classList.remove('refresh-sweep');
+  void panel.offsetWidth;
+  panel.classList.add('refresh-sweep');
+  window.setTimeout(() => panel.classList.remove('refresh-sweep'), 1300);
 }
 
 function renderHeavyBoxes(boxes) {
@@ -158,6 +177,18 @@ function renderChart() {
       + '<circle class="chart-point boxes" cx="' + x(index) + '" cy="' + yCount(boxValues[index]) + '" r="3.5"><title>' + title + '</title></circle>';
   }).join('');
 
+  const valueLabels = selectedPeriod === '7'
+    ? rows.map((row, index) => {
+      const ordersY = yCount(orderValues[index]);
+      const boxesY = yCount(boxValues[index]);
+      const weightY = yWeight(weightValues[index]);
+      const weightOffset = weightY < pad.top + 26 ? 16 : -11;
+      return '<text class="chart-value-label orders" text-anchor="end" dominant-baseline="middle" x="' + (x(index) - 8) + '" y="' + (ordersY + 4) + '">' + formatNumber.format(orderValues[index]) + '</text>'
+        + '<text class="chart-value-label weight" text-anchor="middle" dominant-baseline="middle" x="' + x(index) + '" y="' + (weightY + weightOffset) + '">' + formatWeight.format(weightValues[index]) + '</text>'
+        + '<text class="chart-value-label boxes" text-anchor="start" dominant-baseline="middle" x="' + (x(index) + 8) + '" y="' + (boxesY + 4) + '">' + formatNumber.format(boxValues[index]) + '</text>';
+    }).join('')
+    : '';
+
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
   svg.innerHTML = grid
     + '<text class="chart-axis-title" text-anchor="middle" x="' + (pad.left + 68) + '" y="16">Штук</text>'
@@ -165,7 +196,7 @@ function renderChart() {
     + '<path class="chart-line orders" d="' + ordersLine + '"/>'
     + '<path class="chart-line weight" d="' + weightLine + '"/>'
     + '<path class="chart-line boxes" d="' + boxesLine + '"/>'
-    + points + labels;
+    + points + valueLabels + labels;
 }
 document.querySelectorAll('[data-period]').forEach((button) => button.addEventListener('click', () => {
   document.querySelectorAll('[data-period]').forEach((item) => item.classList.remove('active'));
